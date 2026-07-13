@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adivinhe a Bandeira - Extremo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Fredoka', sans-serif;
+            margin: 0;
+            padding: 16px;
+            min-height: 100vh;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            /* Fundo gradiente animado bem colorido */
+            background: linear-gradient(-45deg, #ff3366, #ff9933, #33ccff, #9933ff, #33ff99);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            color: #1e293b;
+            touch-action: manipulation;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            border: 4px solid white;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3), 0 0 40px rgba(255,255,255,0.4);
+            border-radius: 30px;
+            width: 100%;
+            max-width: 600px;
+        }
+
+        .option-btn {
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform: scale(1);
+        }
+
+        .option-btn:hover {
+            transform: scale(1.02) translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+        }
+
+        .option-btn:active {
+            transform: scale(0.98);
+        }
+
+        .correct-answer {
+            background-color: #22c55e !important;
+            color: white !important;
+            border-color: #16a34a !important;
+            animation: pulse-green 0.5s;
+        }
+
+        .wrong-answer {
+            background-color: #ef4444 !important;
+            color: white !important;
+            border-color: #dc2626 !important;
+            animation: shake 0.4s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-10px); }
+            40%, 80% { transform: translateX(10px); }
+        }
+
+        @keyframes pulse-green {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 20px rgba(34, 197, 94, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+
+        .flag-container img {
+            max-height: 180px;
+            width: auto;
+            max-width: 100%;
+            object-fit: contain;
+            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.2));
+            border-radius: 8px;
+            transition: transform 0.3s ease;
+        }
+
+        .flag-container:hover img {
+            transform: rotate(-2deg) scale(1.05);
+        }
+
+        #timer-bar {
+            transition: width 0.1s linear, background-color 0.3s ease;
+        }
+
+        .points-float {
+            position: absolute;
+            top: 0;
+            left: 0;
+            white-space: nowrap;
+            font-weight: 800;
+            color: #22c55e;
+            animation: floatUpFade 1s ease-out forwards;
+        }
+
+        @keyframes floatUpFade {
+            0% { opacity: 0; transform: translateY(0) scale(0.8); }
+            20% { opacity: 1; transform: translateY(-4px) scale(1.15); }
+            100% { opacity: 0; transform: translateY(-28px) scale(1); }
+        }
+
+        /* Classes utilitárias para esconder/mostrar telas */
+        .screen { display: none; }
+        .screen.active { display: none; } /* Sobrescrito pelo flex abaixo para layout limpo */
+        .screen.active.flex-col { display: flex; flex-direction: column; animation: fadeIn 0.5s ease-out; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- TELA INICIAL -->
+    <div id="start-screen" class="screen active flex-col items-center text-center max-w-lg w-full glass-panel p-8">
+        <div class="text-6xl mb-4 animate-bounce">🌍🏆</div>
+        <h1 class="text-4xl md:text-5xl font-bold text-slate-800 mb-2">Adivinhe a Bandeira</h1>
+        <p class="text-lg text-slate-600 mb-6 font-medium">De fácil a extremo bem rápido. Você tem 10 segundos por bandeira e apenas 3 vidas. Pronto para o desafio?</p>
+        
+        <!-- Registro de Nome -->
+        <div class="w-full max-w-sm mb-4">
+            <input type="text" id="player-name" placeholder="Digite seu Nickname" maxlength="15" class="w-full text-center p-3 border-2 border-slate-300 rounded-xl text-lg font-bold text-slate-800 focus:border-blue-500 focus:outline-none mb-2">
+            <p id="name-error" class="text-red-500 text-sm hidden font-bold">Digite um nome para o ranking!</p>
+        </div>
+
+        <button onclick="attemptStartGame()" class="bg-gradient-to-r from-blue-500 to-purple-600 text-white font-bold text-2xl py-4 px-12 rounded-full shadow-[0_10px_0_#4338ca] hover:shadow-[0_5px_0_#4338ca] hover:translate-y-[5px] transition-all mb-6">
+            <i class="fa-solid fa-play mr-2"></i> JOGAR AGORA
+        </button>
+
+        <!-- Leaderboard -->
+        <div class="w-full bg-slate-100/80 rounded-xl p-4 border border-slate-200">
+            <h3 class="font-bold text-lg text-slate-700 mb-3"><i class="fa-solid fa-ranking-star text-yellow-500"></i> Top 5 Global</h3>
+            <div id="leaderboard-list" class="flex flex-col gap-2 text-left">
+                <div class="text-center text-sm text-slate-500 py-2"><i class="fa-solid fa-spinner fa-spin"></i> Carregando ranking...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TELA DO JOGO -->
+    <div id="game-screen" class="screen flex-col max-w-2xl w-full glass-panel overflow-hidden relative">
+        
+        <!-- Cabeçalho de Status -->
+        <div class="bg-slate-800/5 px-6 py-4 flex justify-between items-center border-b-2 border-slate-200">
+            <div class="flex items-center gap-2 text-xl font-bold text-blue-600 relative">
+                <i class="fa-solid fa-star text-yellow-400"></i> <span id="score-display">0</span>
+                <div id="points-popup-host" class="absolute left-full top-0 ml-1 pointer-events-none"></div>
+            </div>
+            <div id="difficulty-badge" class="px-3 py-1 rounded-full text-sm font-bold bg-green-200 text-green-700 uppercase tracking-wider">
+                Fácil
+            </div>
+            <div class="flex items-center gap-1 text-red-500 text-xl" id="lives-display">
+                <i class="fa-solid fa-heart"></i>
+                <i class="fa-solid fa-heart"></i>
+                <i class="fa-solid fa-heart"></i>
+            </div>
+        </div>
+
+        <!-- Barra de Tempo -->
+        <div class="w-full bg-slate-200 h-3">
+            <div id="timer-bar" class="h-full bg-green-500 w-full"></div>
+        </div>
+
+        <!-- Área da Bandeira -->
+        <div class="p-8 flex flex-col items-center">
+            <div class="flag-container h-56 flex items-center justify-center mb-8 w-full relative">
+                <div id="loading-spinner" class="absolute text-4xl text-blue-500 animate-spin"><i class="fa-solid fa-circle-notch"></i></div>
+                <img id="flag-image" src="" alt="Bandeira do país" class="hidden" onload="this.classList.remove('hidden'); document.getElementById('loading-spinner').classList.add('hidden');">
+            </div>
+
+            <!-- Grade de Opções -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 w-full" id="options-container">
+                <!-- Botões gerados via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- TELA DE FIM DE JOGO -->
+    <div id="end-screen" class="screen flex-col items-center text-center max-w-lg w-full glass-panel p-8">
+        <div class="text-7xl mb-2" id="end-emoji">💀</div>
+        <h2 class="text-4xl font-bold text-slate-800 mb-2">Fim de Jogo!</h2>
+        <p class="text-xl text-slate-600 mb-6">Sua pontuação final:</p>
+        <div class="text-6xl font-bold text-blue-600 mb-8" id="final-score">0</div>
+        
+        <div id="best-score-msg" class="text-green-500 font-bold mb-6 hidden">
+            <i class="fa-solid fa-trophy"></i> Novo Recorde Pessoal!
+        </div>
+
+        <!-- Leaderboard Tela Final -->
+        <div class="w-full max-w-sm bg-slate-100/80 rounded-xl p-4 border border-slate-200 mb-6 text-left">
+            <h3 class="font-bold text-lg text-slate-700 mb-3"><i class="fa-solid fa-ranking-star text-yellow-500"></i> Top 5 Global</h3>
+            <div id="end-leaderboard-list" class="flex flex-col gap-2">
+                <div class="text-center text-sm text-slate-500 py-2"><i class="fa-solid fa-spinner fa-spin"></i> Carregando ranking...</div>
+            </div>
+        </div>
+
+        <button onclick="attemptStartGame()" class="bg-gradient-to-r from-pink-500 to-orange-500 text-white font-bold text-xl py-4 px-10 rounded-full shadow-[0_8px_0_#be185d] hover:shadow-[0_4px_0_#be185d] hover:translate-y-[4px] transition-all">
+            <i class="fa-solid fa-rotate-right mr-2"></i> JOGAR NOVAMENTE
+        </button>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ⚠️ CONFIGURAÇÃO DO FIREBASE CONFIGURADA ⚠️
+        const firebaseConfig = {
+            apiKey: "AIzaSyAL6GADZpUgd5kbjzu4bXygkt2gZi74Y5A",
+            authDomain: "jogo-de-bandeiras.firebaseapp.com",
+            projectId: "jogo-de-bandeiras",
+            storageBucket: "jogo-de-bandeiras.firebasestorage.app",
+            messagingSenderId: "608860382620",
+            appId: "1:608860382620:web:baa58fd190e36cda381459",
+            measurementId: "G-GRVFTG5LTH"
+        };
+        const appId = firebaseConfig.projectId || 'bandeiras-default';
+
+        let db, auth;
+        let globalRanking = [];
+        let isSaving = false;
+        let firebaseReady = false;
+
+        const isConfigValid = firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("SUA_API_KEY");
+
+        if (isConfigValid) {
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                const initAuth = async () => {
+                    try {
+                        if (typeof __initial_auth_token !== 'undefined') {
+                            await signInWithCustomToken(auth, __initial_auth_token);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                        firebaseReady = true;
+                        startLeaderboardListener();
+                    } catch (error) {
+                        console.error("Auth error:", error);
+                        showLeaderboardError();
+                    }
+                };
+                initAuth();
+            } catch (error) {
+                console.error("Firebase init error:", error);
+                showLeaderboardError();
+            }
+        } else {
+            console.warn("Firebase não configurado corretamente.");
+            showLeaderboardError();
+        }
+
+        function showLeaderboardError() {
+            const msg = '<div class="text-center text-sm text-slate-500 py-2">Ranking online indisponível no momento.</div>';
+            const listStart = document.getElementById('leaderboard-list');
+            const listEnd = document.getElementById('end-leaderboard-list');
+            if (listStart) listStart.innerHTML = msg;
+            if (listEnd) listEnd.innerHTML = msg;
+        }
+
+        function startLeaderboardListener() {
+            if (!auth.currentUser) return;
+
+            const rankingRef = collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard');
+
+            onSnapshot(rankingRef, (snapshot) => {
+                let scores = [];
+                snapshot.forEach(docSnap => {
+                    scores.push({ id: docSnap.id, ...docSnap.data() });
+                });
+
+                scores.sort((a, b) => b.score - a.score);
+                globalRanking = scores.slice(0, 5); 
+                renderLeaderboards();
+            }, (error) => {
+                console.error("Leaderboard listener error:", error);
+            });
+        }
+
+        function renderLeaderboards() {
+            const listStart = document.getElementById('leaderboard-list');
+            const listEnd = document.getElementById('end-leaderboard-list');
+
+            let html = '';
+            if (globalRanking.length === 0) {
+                html = '<div class="text-center text-sm text-slate-500 py-2">Nenhum recorde ainda. Seja o primeiro!</div>';
+            } else {
+                const myUid = auth && auth.currentUser ? auth.currentUser.uid : null;
+
+                globalRanking.forEach((entry, index) => {
+                    let medal = '';
+                    if (index === 0) medal = '🥇';
+                    else if (index === 1) medal = '🥈';
+                    else if (index === 2) medal = '🥉';
+                    else medal = `<span class="inline-block w-6 text-center text-slate-400 font-bold">${index + 1}º</span>`;
+
+                    const isMe = entry.id === myUid;
+                    const rowClasses = isMe
+                        ? 'flex justify-between items-center bg-blue-50 p-2 rounded-lg border-2 border-blue-400 shadow-sm'
+                        : 'flex justify-between items-center bg-white p-2 rounded-lg border border-slate-100 shadow-sm';
+
+                    html += `
+                        <div class="${rowClasses}">
+                            <div class="flex items-center gap-2">
+                                ${medal} <span class="font-bold text-slate-700 truncate max-w-[120px]" title="${entry.name}">${entry.name}</span>
+                                ${isMe ? '<span class="text-xs text-blue-500 font-bold">(Você)</span>' : ''}
+                            </div>
+                            <div class="font-black text-blue-600">${entry.score} pts</div>
+                        </div>
+                    `;
+                });
+            }
+
+            if (listStart) listStart.innerHTML = html;
+            if (listEnd) listEnd.innerHTML = html;
+        }
+
+        window.renderEndLeaderboard = renderLeaderboards;
+
+        window.saveToRanking = async (name, score) => {
+            if (!auth || !firebaseReady || !auth.currentUser || isSaving) return;
+            isSaving = true;
+            try {
+                const uid = auth.currentUser.uid;
+                const playerDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'leaderboard', uid);
+                const existingDoc = await getDoc(playerDocRef);
+
+                const isNewRecord = !existingDoc.exists() || score > existingDoc.data().score;
+                if (isNewRecord) {
+                    await setDoc(playerDocRef, {
+                        name: name,
+                        score: score,
+                        timestamp: Date.now()
+                    });
+                }
+            } catch (error) {
+                console.error("Error saving score:", error);
+            } finally {
+                isSaving = false;
+            }
+        };
+    </script>
+
+    <script>
+        const rawCountries = [
+            ["af","Afeganistão",3],["za","África do Sul",2],["al","Albânia",3],["de","Alemanha",1],["ad","Andorra",4],["ao","Angola",3],["ag","Antígua e Barbuda",4],["sa","Arábia Saudita",2],["dz","Argélia",3],["ar","Argentina",1],["am","Armênia",3],["au","Austrália",1],["at","Áustria",2],["az","Azerbaijão",3],["bs","Bahamas",4],["bh","Bahrein",4],["bd","Bangladesh",3],["bb","Barbados",4],["by","Bielorrússia",3],["be","Bélgica",2],["bz","Belize",4],["bj","Benin",4],["bt","Butão",4],["bo","Bolívia",3],["ba","Bósnia e Herzegovina",3],["bw","Botsuana",4],["br","Brasil",1],["bn","Brunei",4],["bg","Bulgária",3],["bf","Burkina Faso",4],["bi","Burundi",4],["cv","Cabo Verde",4],["cm","Camarões",3],["kh","Camboja",3],["ca","Canadá",1],["qa","Catar",3],["kz","Cazaquistão",3],["td","Chade",4],["cl","Chile",2],["cn","China",1],["cy","Chipre",3],["co","Colômbia",2],["km","Comores",4],["cg","Congo",4],["cd","República Democrática do Congo",3],["kp","Coreia do Norte",2],["kr","Coreia do Sul",2],["ci","Costa do Marfim",3],["cr","Costa Rica",3],["hr","Croácia",3],["cu","Cuba",2],["dk","Dinamarca",2],["dj","Djibouti",4],["dm","Dominica",4],["eg","Egito",2],["sv","El Salvador",3],["ae","Emirados Árabes Unidos",2],["ec","Equador",3],["er","Eritreia",4],["sk","Eslováquia",3],["si","Eslovênia",3],["es","Espanha",1],["sz","Essuatíni",4],["us","Estados Unidos",1],["ee","Estônia",3],["et","Etiópia",3],["fj","Fiji",4],["ph","Filipinas",2],["fi","Finlândia",2],["fr","França",1],["ga","Gabão",4],["gm","Gâmbia",4],["gh","Gana",3],["ge","Geórgia",3],["gd","Granada",4],["gr","Grécia",2],["gt","Guatemala",3],["gy","Guiana",4],["gn","Guiné",4],["gw","Guiné-Bissau",4],["gq","Guiné Equatorial",4],["ht","Haiti",3],["nl","Holanda",2],["hn","Honduras",3],["hu","Hungria",3],["ye","Iêmen",3],["mh","Ilhas Marshall",4],["sb","Ilhas Salomão",4],["in","Índia",1],["id","Indonésia",2],["ir","Irã",3],["iq","Iraque",3],["ie","Irlanda",2],["is","Islândia",3],["il","Israel",2],["it","Itália",1],["jm","Jamaica",3],["jp","Japão",1],["jo","Jordânia",3],["ki","Kiribati",4],["kw","Kuwait",3],["la","Laos",4],["ls","Lesoto",4],["lv","Letônia",3],["lb","Líbano",3],["lr","Libéria",4],["ly","Líbia",3],["li","Liechtenstein",4],["lt","Lituânia",3],["lu","Luxemburgo",3],["mk","Macedônia do Norte",4],["mg","Madagascar",3],["my","Malásia",2],["mw","Malawi",4],["mv","Maldivas",4],["ml","Mali",4],["mt","Malta",4],["ma","Marrocos",2],["mu","Maurício",4],["mr","Mauritânia",4],["mx","México",1],["mm","Mianmar",3],["fm","Micronésia",4],["mz","Moçambique",3],["md","Moldávia",4],["mc","Mônaco",4],["mn","Mongólia",3],["me","Montenegro",4],["na","Namíbia",4],["nr","Nauru",4],["np","Nepal",3],["ni","Nicarágua",3],["ne","Níger",4],["ng","Nigéria",2],["no","Noruega",2],["nz","Nova Zelândia",2],["om","Omã",3],["pw","Palau",4],["pa","Panamá",3],["pg","Papua Nova Guiné",4],["pk","Paquistão",3],["py","Paraguai",3],["pe","Peru",2],["pl","Polônia",2],["pt","Portugal",1],["ke","Quênia",3],["kg","Quirguistão",4],["gb","Reino Unido",1],["cf","República Centro-Africana",4],["cz","República Tcheca",2],["do","República Dominicana",3],["ro","Romênia",3],["rw","Ruanda",4],["ru","Rússia",1],["ws","Samoa",4],["sm","San Marino",4],["lc","Santa Lúcia",4],["st","São Tomé e Príncipe",4],["vc","São Vicente e Granadinas",4],["sc","Seicheles",4],["sn","Senegal",3],["sl","Serra Leoa",4],["rs","Sérvia",3],["sg","Singapura",3],["sy","Síria",3],["so","Somália",3],["lk","Sri Lanka",3],["sd","Sudão",3],["ss","Sudão do Sul",4],["se","Suécia",2],["ch","Suíça",2],["sr","Suriname",4],["tj","Tajiquistão",4],["th","Tailândia",2],["tz","Tanzânia",3],["tl","Timor-Leste",4],["tg","Togo",4],["to","Tonga",4],["tt","Trinidad e Tobago",4],["tn","Tunísia",3],["tm","Turcomenistão",4],["tr","Turquia",2],["tv","Tuvalu",4],["ua","Ucrânia",2],["ug","Uganda",4],["uy","Uruguai",2],["uz","Uzbequistão",4],["vu","Vanuatu",4],["va","Vaticano",3],["ve","Venezuela",2],["vn","Vietnã",3],["zm","Zâmbia",4],["zw","Zimbábue",4]
+        ];
+
+        const flagsData = rawCountries.map(c => ({ code: c[0], name: c[1], level: c[2] }));
+
+        let score = 0;
+        let lives = 3;
+        let questionCount = 0;
+        let currentFlag = null;
+        let timerInterval;
+        let timeLeft = 10;
+        const totalTime = 10;
+        let isAnswered = false;
+        let synth; 
+        
+        let playerName = "";
+        let availableFlags = [];
+        let lastFlagCode = null; 
+
+        const SPEED_BONUS_THRESHOLD = 5;
+        const SPEED_BONUS_MULTIPLIER = 1.5;
+
+        const screens = {
+            start: document.getElementById('start-screen'),
+            game: document.getElementById('game-screen'),
+            end: document.getElementById('end-screen')
+        };
+        const flagImage = document.getElementById('flag-image');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const optionsContainer = document.getElementById('options-container');
+        const scoreDisplay = document.getElementById('score-display');
+        const livesDisplay = document.getElementById('lives-display');
+        const timerBar = document.getElementById('timer-bar');
+        const difficultyBadge = document.getElementById('difficulty-badge');
+
+        function initAudio() {
+            if(!synth) {
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.set({
+                    envelope: { attack: 0.01, decay: 0.1, sustain: 0.1, release: 0.5 }
+                });
+            }
+        }
+
+        function playSound(type) {
+            if(!synth) return;
+            if(Tone.context.state !== 'running') Tone.context.resume();
+
+            const now = Tone.now();
+            if(type === 'correct') {
+                synth.triggerAttackRelease(["C5", "E5", "G5"], "8n", now);
+            } else if(type === 'wrong') {
+                synth.triggerAttackRelease(["G2", "C2"], "8n", now);
+            } else if(type === 'gameover') {
+                synth.triggerAttackRelease(["C4", "G3", "Eb3", "C3"], "2n", now);
+            }
+        }
+
+        function switchScreen(screenName) {
+            Object.values(screens).forEach(s => s.classList.remove('active', 'flex-col'));
+            screens[screenName].classList.add('active', 'flex-col');
+        }
+
+        function attemptStartGame() {
+            const nameInput = document.getElementById('player-name').value.trim();
+            if(!nameInput) {
+                document.getElementById('name-error').classList.remove('hidden');
+                return;
+            }
+            document.getElementById('name-error').classList.add('hidden');
+            playerName = nameInput;
+            startGame();
+        }
+
+        function startGame() {
+            initAudio();
+            score = 0;
+            lives = 3;
+            questionCount = 0;
+            availableFlags = [...flagsData]; 
+            updateScore();
+            updateLives();
+            switchScreen('game');
+            nextQuestion();
+        }
+
+        function updateScore() {
+            scoreDisplay.innerText = score;
+        }
+
+        function showPointsPopup(points, isSpeedy) {
+            const host = document.getElementById('points-popup-host');
+            if (!host) return;
+            const el = document.createElement('div');
+            el.className = 'points-float';
+            el.innerHTML = isSpeedy
+                ? `+${points} <span class="text-yellow-500">⚡×1.5</span>`
+                : `+${points}`;
+            host.appendChild(el);
+            setTimeout(() => el.remove(), 1000);
+        }
+
+        function updateLives() {
+            livesDisplay.innerHTML = '';
+            for(let i=0; i<3; i++) {
+                if(i < lives) {
+                    livesDisplay.innerHTML += '<i class="fa-solid fa-heart"></i> ';
+                } else {
+                    livesDisplay.innerHTML += '<i class="fa-regular fa-heart text-slate-400"></i> ';
+                }
+            }
+        }
+
+        function getCurrentDifficulty() {
+            if(questionCount < 2) return 1; 
+            if(questionCount < 5) return 2; 
+            if(questionCount < 9) return 3; 
+            return 4; 
+        }
+
+        function updateDifficultyUI(level) {
+            const configs = {
+                1: { text: "FÁCIL", bg: "bg-green-200", textCol: "text-green-700" },
+                2: { text: "MÉDIO", bg: "bg-yellow-200", textCol: "text-yellow-700" },
+                3: { text: "DIFÍCIL", bg: "bg-orange-200", textCol: "text-orange-700" },
+                4: { text: "EXTREMO", bg: "bg-red-200", textCol: "text-red-700" }
+            };
+            const c = configs[level];
+            difficultyBadge.className = `px-3 py-1 rounded-full text-sm font-bold uppercase tracking-wider ${c.bg} ${c.textCol}`;
+            difficultyBadge.innerText = c.text;
+        }
+
+        function nextQuestion() {
+            if (availableFlags.length === 0) {
+                endGame(true);
+                return;
+            }
+
+            isAnswered = false;
+            questionCount++;
+            
+            const targetLevel = getCurrentDifficulty();
+            updateDifficultyUI(targetLevel);
+
+            let pool = availableFlags.filter(f => f.level === targetLevel);
+            if(pool.length === 0) pool = availableFlags; 
+
+            const poolSemRepeticaoImediata = pool.filter(f => f.code !== lastFlagCode);
+            if (poolSemRepeticaoImediata.length > 0) pool = poolSemRepeticaoImediata;
+
+            currentFlag = pool[Math.floor(Math.random() * pool.length)];
+            lastFlagCode = currentFlag.code;
+
+            let obscureCountries = flagsData.filter(f => f.level >= 3 && f.code !== currentFlag.code);
+            obscureCountries = obscureCountries.sort(() => 0.5 - Math.random());
+            
+            const options = [currentFlag, obscureCountries[0], obscureCountries[1], obscureCountries[2]];
+            options.sort(() => 0.5 - Math.random());
+
+            renderQuestion(currentFlag, options);
+            startTimer();
+        }
+
+        function renderQuestion(flagObj, optionsArray) {
+            flagImage.classList.add('hidden');
+            loadingSpinner.classList.remove('hidden');
+            
+            flagImage.src = `https://flagcdn.com/w320/${flagObj.code}.png`;
+            optionsContainer.innerHTML = '';
+
+            optionsArray.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = "option-btn bg-white border-2 border-slate-200 text-slate-700 font-semibold text-lg py-4 px-6 rounded-xl shadow-sm hover:border-blue-400 hover:text-blue-600 focus:outline-none w-full text-left flex items-center justify-between";
+                btn.innerHTML = `<span>${opt.name}</span> <i class="fa-solid fa-chevron-right opacity-30"></i>`;
+                btn.onclick = () => handleAnswer(btn, opt.code === flagObj.code);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timeLeft = totalTime;
+            updateTimerUI();
+
+            timerInterval = setInterval(() => {
+                timeLeft -= 0.1; 
+                updateTimerUI();
+
+                if(timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeOut();
+                }
+            }, 100);
+        }
+
+        function updateTimerUI() {
+            const percentage = (timeLeft / totalTime) * 100;
+            timerBar.style.width = `${percentage}%`;
+
+            if(percentage > 50) {
+                timerBar.style.backgroundColor = '#22c55e'; 
+            } else if(percentage > 25) {
+                timerBar.style.backgroundColor = '#eab308'; 
+            } else {
+                timerBar.style.backgroundColor = '#ef4444'; 
+            }
+        }
+
+        function handleTimeOut() {
+            if(isAnswered) return;
+            isAnswered = true;
+            playSound('wrong');
+            loseLife();
+
+            const buttons = optionsContainer.querySelectorAll('button');
+            buttons.forEach(btn => {
+                if(btn.innerText.trim() === currentFlag.name) {
+                    btn.classList.add('correct-answer');
+                }
+                btn.disabled = true;
+                btn.classList.add('opacity-75', 'cursor-not-allowed');
+            });
+
+            setTimeout(proceedGame, 1500);
+        }
+
+        function handleAnswer(btnElement, isCorrect) {
+            if(isAnswered) return;
+            isAnswered = true;
+            clearInterval(timerInterval);
+
+            const buttons = optionsContainer.querySelectorAll('button');
+            buttons.forEach(b => {
+                b.disabled = true;
+                b.classList.add('opacity-75', 'cursor-not-allowed');
+            });
+
+            if(isCorrect) {
+                playSound('correct');
+                btnElement.classList.remove('opacity-75');
+                btnElement.classList.add('correct-answer');
+
+                availableFlags = availableFlags.filter(f => f.code !== currentFlag.code);
+
+                const timeBonus = Math.floor(timeLeft) * 2;
+                const levelMultiplier = currentFlag.level * 10;
+                const basePoints = levelMultiplier + timeBonus;
+
+                const isSpeedy = timeLeft >= SPEED_BONUS_THRESHOLD;
+                const finalPoints = isSpeedy ? Math.round(basePoints * SPEED_BONUS_MULTIPLIER) : basePoints;
+
+                score += finalPoints;
+                updateScore();
+                showPointsPopup(finalPoints, isSpeedy);
+            } else {
+                playSound('wrong');
+                btnElement.classList.remove('opacity-75');
+                btnElement.classList.add('wrong-answer');
+                loseLife();
+
+                buttons.forEach(b => {
+                    if(b.innerText.trim() === currentFlag.name) {
+                        b.classList.remove('opacity-75');
+                        b.classList.add('correct-answer');
+                    }
+                });
+            }
+
+            setTimeout(proceedGame, 1500);
+        }
+
+        function loseLife() {
+            lives--;
+            updateLives();
+            screens.game.style.animation = 'none';
+            void screens.game.offsetWidth; 
+            screens.game.style.animation = 'shake 0.4s';
+        }
+
+        function proceedGame() {
+            if(lives <= 0) {
+                endGame(false);
+            } else {
+                nextQuestion();
+            }
+        }
+
+        function endGame(victory = false) {
+            playSound('gameover');
+            switchScreen('end');
+            document.getElementById('final-score').innerText = score;
+
+            if (victory) {
+                document.getElementById('end-emoji').innerText = '🎉';
+                document.querySelector('#end-screen h2').innerText = 'Você Zerou o Jogo!';
+            } else {
+                document.querySelector('#end-screen h2').innerText = 'Fim de Jogo!';
+                if(score < 50) document.getElementById('end-emoji').innerText = '🤡';
+                else if(score < 200) document.getElementById('end-emoji').innerText = '👍';
+                else document.getElementById('end-emoji').innerText = '🔥';
+            }
+
+            if(window.saveToRanking && score > 0) {
+                window.saveToRanking(playerName, score);
+            }
+
+            const bestScore = localStorage.getItem('flagGameBestScore') || 0;
+            const bestScoreMsg = document.getElementById('best-score-msg');
+            
+            if(score > bestScore && score > 0) {
+                localStorage.setItem('flagGameBestScore', score);
+                bestScoreMsg.classList.remove('hidden');
+                if(!victory) document.getElementById('end-emoji').innerText = '🏆';
+            } else {
+                bestScoreMsg.classList.add('hidden');
+            }
+        }
+
+        window.onload = () => {
+            flagsData.filter(f => f.level === 1).forEach(f => {
+                const img = new Image();
+                img.src = `https://flagcdn.com/w320/${f.code}.png`;
+            });
+        };
+    </script>
+</body>
+</html>
